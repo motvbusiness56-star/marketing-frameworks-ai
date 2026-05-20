@@ -3,6 +3,7 @@ import requests
 import google.generativeai as genai
 from pydantic import BaseModel, Field
 import json
+import plotly.express as px
 
 # ==========================================
 # 1. THE DATA SCHEMA DEFINITIONS
@@ -86,7 +87,70 @@ def generate_marketing_frameworks(scraped_text: str, gemini_api_key: str) -> dic
     return json.loads(result.text)
 
 # ==========================================
-# 3. BASIC INTERFACE PLACEHOLDER
+# 3. STREAMLIT USER INTERFACE
 # ==========================================
+st.set_page_config(page_title="AI Marketing Strategy Analyzer", layout="wide")
 st.title("🎯 AI Marketing Strategy Analyzer")
-st.write("Our engine is successfully configured on GitHub! Next, we will connect this logic to our visual user interface.")
+st.write("Paste a company website link below to extract its products and get a deep structural marketing analysis.")
+
+st.sidebar.header("🔑 API Setup")
+gemini_key = st.sidebar.text_input("Gemini API Key", type="password")
+jina_key = st.sidebar.text_input("Jina AI Token (Optional, but recommended)", type="password")
+
+url_input = st.text_input("🔗 Enter Website URL (e.g., https://example.com):")
+
+if st.button("🚀 Analyze Frameworks"):
+    if not gemini_key or not url_input:
+        st.error("Please provide both a Gemini API Key and a target Website URL.")
+    else:
+        with st.spinner("Scraping website and analyzing marketing frameworks... This may take 15-20 seconds."):
+            try:
+                # 1. Scrape
+                scraped_text = scrape_website_data(url_input, jina_key)
+                
+                # 2. Analyze
+                data = generate_marketing_frameworks(scraped_text, gemini_key)
+                
+                st.success(f"Analysis Complete for {data['company_name']}!")
+                
+                # 3. Display Results in Columns
+                col1, col2 = st.columns([3, 2])
+                
+                with col1:
+                    st.header("📦 Listed Products & Services")
+                    for prod in data['products']:
+                        st.markdown(f"- {prod}")
+                        
+                    st.header("🎯 STP Framework")
+                    st.subheader("Segmentation")
+                    st.write(data['stp']['segmentation'])
+                    st.subheader("Targeting")
+                    st.write(data['stp']['targeting'])
+                    st.subheader("Positioning")
+                    st.write(data['stp']['positioning'])
+
+                    st.header("🌍 PESTEL Analysis")
+                    for key, val in data['pestel'].items():
+                        st.markdown(f"**{key.capitalize()}:** {val}")
+                
+                with col2:
+                    st.header("📊 Marketing Funnel")
+                    funnel_data = data['funnel_metrics']
+                    # Creating the Plotly Funnel Chart
+                    fig = px.funnel(
+                        x=list(funnel_data.values()),
+                        y=[k.capitalize() for k in funnel_data.keys()],
+                        labels={'x': 'Conversion Scale', 'y': 'Funnel Stage'}
+                    )
+                    st.plotly_chart(fig, use_container_width=True)
+                    
+                    st.header("🏢 Porter's 5 Forces")
+                    for key, val in data['porter_five'].items():
+                        st.markdown(f"**{key.replace('_', ' ').title()}:** {val}")
+
+                    st.header("📣 The 7 P's Matrix")
+                    for key, val in data['seven_ps'].items():
+                        st.markdown(f"**{key.replace('_', ' ').title()}:** {val}")
+                        
+            except Exception as e:
+                st.error(f"Error during analysis: {str(e)}")
